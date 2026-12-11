@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Emalatxana — 3D Modelləşdirici</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121009;
+    --panel:#1c1912;
+    --panel-2:#25211a;
+    --line:#393325;
+    --amber:#e8983a;
+    --amber-dim:#8a5f24;
+    --cut:#e0574a;
+    --cut-dim:#7a3129;
+    --sketch:#5fb0ad;
+    --sketch-dim:#2f5b59;
+    --text:#efe8d8;
+    --text-dim:#a89e8a;
+    --danger:#e0574a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0;padding:0;height:100%;overflow:hidden;
+    background:var(--bg);color:var(--text);
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    user-select:none;
+  }
+  .disp{font-family:'Space Grotesk',sans-serif;}
+
+  #viewport{position:absolute;inset:0;}
+  #viewport canvas{display:block;touch-action:none;}
+  #vignette{
+    position:absolute;inset:0;pointer-events:none;z-index:5;
+    background:radial-gradient(ellipse at center, transparent 45%, rgba(10,9,6,.55) 100%);
+  }
+
+  button{font-family:inherit;cursor:pointer;}
+  input{font-family:inherit;}
+
+  /* Top bar */
+  #topbar{
+    position:absolute;top:0;left:0;right:0;height:58px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 12px;
+    background:rgba(18,16,9,.72);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+    z-index:30;
+  }
+  #topbar .brand{
+    font-size:14px;letter-spacing:.13em;text-transform:uppercase;
+    color:var(--amber);font-weight:700;
+  }
+  #topbar .brand span{color:var(--text-dim);font-weight:500;letter-spacing:.03em;text-transform:none;display:block;font-size:10px;margin-top:1px;font-family:'Inter',sans-serif;}
+  #topbar .right{display:flex;gap:8px;align-items:center;}
+  #exportBtn{
+    background:linear-gradient(180deg,#f0a54a,var(--amber));color:#1a1408;border:none;
+    font-weight:700;font-size:13px;letter-spacing:.02em;
+    padding:10px 18px;border-radius:999px;
+    display:flex;align-items:center;gap:6px;
+    box-shadow:0 3px 12px rgba(232,152,58,.4);
+    transition:transform .1s ease;
+  }
+  #exportBtn:active{transform:scale(.95);}
+
+  /* Rail buttons (shared look) */
+  .rail-btn{
+    width:44px;height:44px;border-radius:12px;flex:none;
+    background:var(--panel-2);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;
+    color:var(--text);
+    transition:transform .1s ease, background .15s ease, border-color .15s ease;
+  }
+  .rail-btn:active{transform:scale(.92);background:#332c1f;}
+  .rail-btn svg{width:20px;height:20px;stroke:var(--text);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+  .rail-btn.active{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 3px rgba(232,152,58,.18);}
+  .rail-btn.active svg{stroke:#1a1408;}
+  .rail-btn.cut-btn.active{background:var(--cut);border-color:var(--cut);box-shadow:0 0 0 3px rgba(224,87,74,.2);}
+  .rail-btn.cut-btn.active svg{stroke:#fff;}
+  .rail-btn.sketch-btn.active{background:var(--sketch);border-color:var(--sketch);box-shadow:0 0 0 3px rgba(95,176,173,.2);}
+  .rail-btn.sketch-btn.active svg{stroke:#0e2120;}
+
+  /* Left tool rail */
+  #rail{
+    position:absolute;left:8px;top:66px;bottom:14px;
+    width:44px;
+    display:flex;flex-direction:column;gap:7px;
+    overflow-y:auto;scrollbar-width:none;
+    z-index:20;
+    transition:opacity .15s ease;
+  }
+  #rail::-webkit-scrollbar{display:none;}
+  #rail .rail-sep{height:1px;background:var(--line);margin:3px 6px;flex:none;}
+  body.sketch-mode #rail{opacity:.3;pointer-events:none;}
+
+  .gizmo-btn{font-size:16px;font-weight:700;color:var(--text-dim);}
+
+  /* Grid / units popover */
+  #gridPopover{
+    position:fixed;left:60px;top:70px;width:230px;display:none;
+    background:var(--panel-2);border:1px solid var(--amber-dim);border-radius:12px;
+    padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:36;
+  }
+  #gridPopover.show{display:block;}
+  #gridPopover .gp-title{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);font-weight:600;margin:0 0 8px;}
+  #gridPopover .gp-seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px;}
+  #gridPopover .gp-seg button{
+    background:var(--panel);border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:8px 0;font-size:13px;font-weight:700;
+  }
+  #gridPopover .gp-seg button.active{background:var(--amber);border-color:var(--amber);color:#1a1408;}
+  #gridPopover .gp-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  #gridPopover .gp-row label{width:76px;font-size:11.5px;color:var(--text-dim);flex:none;}
+  #gridPopover .gp-row input[type=number]{
+    flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:7px 6px;font-size:13px;
+  }
+  #gridPopover .gp-row input:focus{outline:none;border-color:var(--amber);}
+  #gridPopover .gp-row .u{font-size:11.5px;color:var(--text-dim);width:22px;flex:none;}
+  #gridApply{
+    width:100%;margin-top:6px;background:var(--amber);color:#1a1408;border:none;
+    border-radius:8px;padding:10px;font-weight:700;font-size:13px;
+  }
+
+  /* Name popover */
+  #namePopover{
+    position:fixed;display:none;align-items:center;gap:6px;
+    background:var(--panel-2);border:1px solid var(--amber-dim);border-radius:10px;
+    padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:35;
+    max-width:200px;
+  }
+  #namePopover.show{display:flex;}
+  #namePopover input{
+    background:var(--panel);border:1px solid var(--line);color:var(--text);
+    border-radius:6px;padding:7px 8px;font-size:13px;width:120px;
+  }
+  #namePopover input:focus{outline:none;border-color:var(--amber);}
+  #namePopover button{
+    background:var(--amber);color:#1a1408;border:none;border-radius:6px;
+    width:30px;height:30px;flex:none;font-weight:700;
+  }
+
+  /* Rotate-to-landscape hint */
+  #rotateHint{
+    display:none;
+    position:fixed;top:8px;left:50%;transform:translateX(-50%);
+    background:var(--panel);border:1px solid var(--amber-dim);color:var(--text-dim);
+    padding:7px 14px;border-radius:999px;font-size:11.5px;
+    z-index:45;white-space:nowrap;align-items:center;gap:6px;
+  }
+  @media (orientation:portrait){ #rotateHint{display:flex;} }
+
+  /* Right panel — object list & properties, docked open */
+  #sheet{
+    position:absolute;top:58px;right:0;bottom:0;
+    width:300px;max-width:86vw;
+    background:linear-gradient(180deg,var(--panel),#1a1710);
+    border-left:1px solid var(--line);
+    z-index:25;
+    display:flex;flex-direction:column;
+    box-shadow:-8px 0 24px rgba(0,0,0,.25);
+  }
+  #sheet-handle{
+    flex:none;padding:14px 16px 10px;
+    border-bottom:1px solid var(--line);
+  }
+  #sheet-title{font-size:12.5px;color:var(--text-dim);font-weight:600;letter-spacing:.06em;text-transform:uppercase;}
+  #sheet-body{overflow-y:auto;padding:14px 16px 24px;flex:1;}
+
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:11px;}
+  .row label{width:60px;font-size:11.5px;color:var(--text-dim);flex:none;}
+  .xyz{display:flex;gap:6px;flex:1;}
+  .xyz input{
+    width:100%;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--text);border-radius:8px;padding:8px 6px;font-size:13px;
+    text-align:center;font-variant-numeric:tabular-nums;
+  }
+  .xyz input:focus{outline:none;border-color:var(--amber-dim);}
+
+  #objList{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+  .obj-item{
+    display:flex;align-items:center;gap:10px;
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;
+    transition:border-color .12s ease;
+  }
+  .obj-item.active{border-color:var(--amber);}
+  .obj-item .swatch{width:14px;height:14px;border-radius:4px;flex:none;}
+  .obj-item .name{flex:1;font-size:13px;}
+  .obj-item .del{color:var(--text-dim);font-size:16px;padding:2px 6px;}
+  .empty-hint{color:var(--text-dim);font-size:13px;text-align:center;padding:24px 10px;line-height:1.6;}
+
+  .action-row{display:flex;gap:8px;margin-bottom:14px;}
+  .action-btn{
+    flex:1;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--text);border-radius:10px;padding:11px 6px;
+    font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:4px;
+  }
+  .action-btn.danger{color:var(--danger);border-color:var(--cut-dim);}
+  .action-btn:active{background:#332e24;}
+
+  #cutApplyBtn{
+    width:100%;background:linear-gradient(180deg,#ea6a5e,var(--cut));color:#fff;border:none;
+    border-radius:10px;padding:13px;font-weight:700;font-size:13.5px;
+    display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:14px;
+    box-shadow:0 3px 10px rgba(224,87,74,.35);
+  }
+  #cutApplyBtn:active{transform:scale(.97);}
+
+  .section-title{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--text-dim);margin:14px 0 8px;font-weight:600;}
+
+  #colorRow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;}
+  .swatch-btn{width:28px;height:28px;border-radius:8px;border:2px solid transparent;}
+  .swatch-btn.active{border-color:var(--text);}
+
+  /* Export modal */
+  #exportModal{
+    position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);
+    display:none;align-items:flex-end;justify-content:center;z-index:50;
+  }
+  #exportModal.open{display:flex;}
+  #exportCard{
+    background:var(--panel);width:100%;max-width:520px;border-radius:18px 18px 0 0;
+    padding:18px 18px 28px;border-top:1px solid var(--line);
+  }
+  #exportCard h3{margin:0 0 4px;font-size:17px;}
+  #exportCard p{margin:0 0 16px;color:var(--text-dim);font-size:13px;}
+  .fmt-btn{
+    width:100%;display:flex;align-items:center;justify-content:space-between;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:14px 16px;margin-bottom:10px;font-size:14.5px;font-weight:700;
+  }
+  .fmt-btn small{display:block;color:var(--text-dim);font-weight:400;font-size:11px;margin-top:2px;}
+  .fmt-btn:active{border-color:var(--amber-dim);}
+  #closeExport{width:100%;text-align:center;color:var(--text-dim);padding:10px;font-size:13px;}
+
+  #toast{
+    position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);
+    background:#25211a;border:1px solid var(--amber-dim);color:var(--text);
+    padding:10px 18px;border-radius:999px;font-size:13px;
+    opacity:0;pointer-events:none;transition:all .25s ease;z-index:60;
+    box-shadow:0 6px 20px rgba(0,0,0,.4);
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* Sketch mode floating toolbar */
+  #sketchBar{
+    position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
+    display:none;align-items:center;gap:10px;
+    background:var(--panel);border:1px solid var(--sketch-dim);
+    padding:9px 12px;border-radius:999px;z-index:40;
+    box-shadow:0 8px 24px rgba(0,0,0,.45);
+  }
+  body.sketch-mode #sketchBar{display:flex;}
+  #sketchBar .count{font-size:12.5px;color:var(--sketch);font-weight:700;padding:0 4px;white-space:nowrap;}
+  #sketchBar button{
+    border:none;border-radius:999px;padding:9px 14px;font-size:12.5px;font-weight:700;
+  }
+  #sketchUndo{background:var(--panel-2);color:var(--text);border:1px solid var(--line) !important;}
+  #sketchCancel{background:var(--panel-2);color:var(--text-dim);border:1px solid var(--line) !important;}
+  #sketchFinish{background:var(--sketch);color:#0e2120;}
+  #sketchFinish:disabled{opacity:.35;}
+  #sketchHint{
+    display:none;
+    position:fixed;top:66px;left:50%;transform:translateX(-50%);
+    background:var(--panel);border:1px solid var(--sketch-dim);color:var(--text-dim);
+    padding:7px 14px;border-radius:999px;font-size:11.5px;z-index:40;white-space:nowrap;
+  }
+  body.sketch-mode #sketchHint{display:block;}
+
+  /* Foto + boyama paneli */
+  #texSection{display:none;}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;}
+  .seg button{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:10px 4px;font-size:12px;font-weight:600;
+  }
+  .seg button.active{background:var(--amber);border-color:var(--amber);color:#1a1408;}
+  .wide-btn{
+    width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:11px 8px;font-size:13px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;
+  }
+  .wide-btn.active{background:var(--amber);border-color:var(--amber);color:#1a1408;}
+  #photoPrev{display:none;width:100%;border-radius:10px;border:1px solid var(--line);margin-bottom:4px;cursor:crosshair;}
+  .tex-hint{font-size:11px;color:var(--text-dim);line-height:1.5;margin:4px 0 10px;}
+  #paintTools{display:none;margin-top:10px;}
+  #paintColor{width:100%;height:38px;border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:2px;}
+
+  @media (orientation:landscape) and (max-height:420px){
+    #rail{top:52px;}
+    #sheet{top:46px;}
+    #topbar{height:46px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="viewport"></div>
+<div id="vignette"></div>
+
+<div id="rotateHint">📱 Ən rahat təcrübə üçün telefonu <b>üfüqi</b> tutun</div>
+<div id="sketchHint">Nöqtələr üçün ekrana toxun — ən azı 3 nöqtə</div>
+
+<div id="topbar">
+  <div class="brand disp">Emalatxana<span>cib telefonu üçün 3D</span></div>
+  <div class="right">
+    <button class="rail-btn" id="fsBtn" title="Tam ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="exportBtn" class="disp">⬇ Endir</button>
+  </div>
+</div>
+
+<div id="rail">
+  <button class="rail-btn" data-add="cube" data-name="Kub" title="Kub"><svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4"/><path d="M12 11v10"/></svg></button>
+  <button class="rail-btn" data-add="sphere" data-name="Kürə" title="Kürə"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path d="M12 4c3 3 3 13 0 16"/></svg></button>
+  <button class="rail-btn" data-add="cylinder" data-name="Silindr" title="Silindr"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/></svg></button>
+  <button class="rail-btn" data-add="cone" data-name="Konus" title="Konus"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="19" rx="7" ry="3"/><path d="M12 3l6.5 16"/><path d="M12 3L5.5 19"/></svg></button>
+  <button class="rail-btn" data-add="torus" data-name="Halqa" title="Halqa"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="5"/><ellipse cx="12" cy="12" rx="3.2" ry="1.8"/></svg></button>
+  <button class="rail-btn" data-add="plane" data-name="Müstəvi" title="Müstəvi"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/></svg></button>
+
+  <div class="rail-sep"></div>
+  <button class="rail-btn cut-btn" data-add="cutter" data-name="Kəsici" title="Kəsici blok"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 16l16-9"/></svg></button>
+  <button class="rail-btn sketch-btn" id="sketchBtn" title="2D eskiz → 3D model"><svg viewBox="0 0 24 24"><circle cx="5" cy="18" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="16" r="1.4" fill="currentColor" stroke="none"/><path d="M5 18L12 6L19 16" stroke-dasharray="2.2 2.2"/></svg></button>
+
+  <button class="rail-btn" id="importBtn" title="Fayl aç (.glb .gltf .fbx .obj .stl .dae .ply …)"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
+  <input type="file" id="modelInput" accept=".glb,.gltf,.fbx,.obj,.stl,.dae,.ply,.3ds,.blend,.jpg,.jpeg,.png,.webp,image/*,model/gltf-binary,model/gltf+json" hidden>
+
+  <div class="rail-sep"></div>
+  <button class="gizmo-btn rail-btn active" data-mode="translate" title="Köçür">✥</button>
+  <button class="gizmo-btn rail-btn" data-mode="rotate" title="Döndər">⟳</button>
+  <button class="gizmo-btn rail-btn" data-mode="scale" title="Ölçü">⤢</button>
+
+  <div class="rail-sep"></div>
+  <button class="rail-btn" id="resetCam" title="Kameranı sıfırla"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button>
+  <button class="rail-btn active" id="toggleGrid" title="Şəbəkə"><svg viewBox="0 0 24 24"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></button>
+  <button class="rail-btn" id="toggleWire" title="Tor görünüşü"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 2v20M3 7l9 5 9-5M3 17l9-5 9 5"/></svg></button>
+</div>
+
+<div id="gridPopover">
+  <div class="gp-title">Ölçü vahidi</div>
+  <div class="gp-seg" id="unitSeg">
+    <button type="button" data-u="m" class="active">m</button>
+    <button type="button" data-u="sm">sm</button>
+    <button type="button" data-u="mm">mm</button>
+  </div>
+  <div class="gp-title">Arena</div>
+  <div class="gp-row"><label>En</label><input type="number" id="gridW" min="1" step="any"><span class="u unitLbl">m</span></div>
+  <div class="gp-row"><label>Uzunluq</label><input type="number" id="gridD" min="1" step="any"><span class="u unitLbl">m</span></div>
+  <div class="gp-row"><label>Xana</label><input type="number" id="gridCell" min="0.001" step="any"><span class="u unitLbl">m</span></div>
+  <div class="gp-row"><label>Göstər</label><input type="checkbox" id="gridShow" checked></div>
+  <button id="gridApply">Tətbiq et</button>
+</div>
+
+<div id="namePopover">
+  <input type="text" id="namePopoverInput" placeholder="Ad yaz...">
+  <button id="namePopoverConfirm">✓</button>
+</div>
+
+<div id="sketchBar">
+  <button id="sketchUndo">↩ Geri al</button>
+  <span class="count" id="sketchCount">0 nöqtə</span>
+  <button id="sketchFinish" disabled>✓ Bitir</button>
+  <button id="sketchCancel">✕</button>
+</div>
+
+<div id="sheet">
+  <div id="sheet-handle"><span id="sheet-title">Obyektlər (0)</span></div>
+  <div id="sheet-body">
+    <div id="objList"></div>
+
+    <div id="selectedPanel" style="display:none;">
+      <div class="section-title">Seçilmiş obyekt</div>
+
+      <button id="cutApplyBtn" style="display:none;">✂ Kəs — tətbiq et</button>
+
+      <div class="row"><label>Mövqe <span class="unitLbl">m</span></label><div class="xyz">
+        <input type="number" step="any" id="posX"><input type="number" step="any" id="posY"><input type="number" step="any" id="posZ">
+      </div></div>
+      <div class="row"><label>Dönmə°</label><div class="xyz">
+        <input type="number" step="1" id="rotX"><input type="number" step="1" id="rotY"><input type="number" step="1" id="rotZ">
+      </div></div>
+      <div class="row"><label>Ölçü <span class="unitLbl">m</span></label><div class="xyz">
+        <input type="number" step="any" min="0" id="sclX"><input type="number" step="any" min="0" id="sclY"><input type="number" step="any" min="0" id="sclZ">
+      </div></div>
+
+      <div class="section-title">Rəng</div>
+      <div id="colorRow"></div>
+
+      <div id="texSection">
+        <div class="section-title">Foto</div>
+        <div class="seg" id="photoModeSeg">
+          <button type="button" data-pm="all">Bütün üzlər</button>
+          <button type="button" data-pm="single">Sadə</button>
+        </div>
+        <div class="tex-hint" id="photoModeHint">Bütün üzlər: foto kubun 6 üzünün hamısında. Sadə: foto yalnız ön üzdə.</div>
+        <div class="action-row">
+          <button class="action-btn" id="photoUpBtn">🖼<span>Foto yüklə</span></button>
+          <button class="action-btn danger" id="photoDelBtn">✕<span>Fotonu sil</span></button>
+        </div>
+        <input type="file" id="photoInput" accept="image/*" hidden>
+        <canvas id="photoPrev"></canvas>
+        <div class="tex-hint" id="photoPrevHint" style="display:none;">Fotodan rəng götürmək üçün şəklə toxun</div>
+
+        <div class="section-title">Boyama</div>
+        <button class="wide-btn" id="paintToggle">🎨 Boyama rejimi</button>
+        <div id="paintTools">
+          <div class="seg" id="toolSeg">
+            <button type="button" data-tool="brush">🖌 Fırça</button>
+            <button type="button" data-tool="eraser">⌫ Silgi</button>
+            <button type="button" data-tool="pick">💧 Pipetka</button>
+            <button type="button" data-tool="fill">▦ Üzü doldur</button>
+          </div>
+          <div class="row"><label>Rəng</label><input type="color" id="paintColor" value="#e8983a"></div>
+          <button class="wide-btn" id="paintClear">Boyanı təmizlə</button>
+          <div class="tex-hint">Kubun kiçik xanalarına toxunub boya. Pipetka ilə kubdakı və ya fotodakı rəngi götürə bilərsən.</div>
+        </div>
+      </div>
+
+      <div class="action-row" style="margin-top:14px;">
+        <button class="action-btn" id="dupBtn">⎘<span>Kopyala</span></button>
+        <button class="action-btn" id="renameBtn">✎<span>Ad dəyiş</span></button>
+        <button class="action-btn danger" id="delBtn">✕<span>Sil</span></button>
+      </div>
+    </div>
+
+    <div id="emptyHint" class="empty-hint">Hələ obyekt yoxdur.<br>Solda, fiqur ikonlarından toxunub əlavə et.</div>
+  </div>
+</div>
+
+<div id="exportModal">
+  <div id="exportCard">
+    <h3 class="disp">Modeli endir</h3>
+    <p>Modeli endir. GLB, glTF, OBJ, STL və PLY ixracı mövcuddur; FBX, DAE və 3DS fayllarını açmaq mümkündür.</p>
+    <button class="fmt-btn" data-fmt="stl">.STL<small>3D çap üçün ən geniş yayılmış format</small><span>↓</span></button>
+    <button class="fmt-btn" data-fmt="obj">.OBJ<small>Mesh + material, əksər proqramlarla uyğun</small><span>↓</span></button>
+    <button class="fmt-btn" data-fmt="glb">.GLB<small>Rəng/material daxil olmaqla tam səhnə</small><span>↓</span></button>
+    <button class="fmt-btn" data-fmt="gltf">.GLTF<small>JSON əsaslı 3D model formatı</small><span>↓</span></button>
+    <button class="fmt-btn" data-fmt="ply">.PLY<small>3D mesh və rəng məlumatları</small><span>↓</span></button>
+    <button id="closeExport">Bağla</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@latest/build/index.module.js",
+    "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@latest/build/index.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { PLYExporter } from 'three/addons/exporters/PLYExporter.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+import { TDSLoader } from 'three/addons/loaders/TDSLoader.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+
+// ---------- Scene setup ----------
+const viewportEl = document.getElementById('viewport');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x121009);
+scene.fog = new THREE.Fog(0x121009, 150, 700);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.05, 5000);
+camera.position.set(5, 4.5, 7);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+viewportEl.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xfff2df, 0x14110c, 0.9));
+const key = new THREE.DirectionalLight(0xffe8c9, 1.15);
+key.position.set(6, 10, 4);
+key.castShadow = true;
+key.shadow.mapSize.set(1024,1024);
+key.shadow.radius = 3;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0x8fb4ff, 0.3);
+fill.position.set(-6, 3, -4);
+scene.add(fill);
+
+// Units: internal unit = 1 metre. Display factor converts m -> chosen unit.
+const UNITS = { m:{f:1, d:3}, sm:{f:0.01, d:2}, mm:{f:0.001, d:1} };
+let unit = 'm';
+const toDisp = v => v / UNITS[unit].f;
+const fromDisp = v => v * UNITS[unit].f;
+const fmtU = v => toDisp(v).toFixed(UNITS[unit].d);
+
+let arena = { w:50, d:50, cell:1 };   // metres
+let grid = null;
+function buildGrid(){
+  if(grid){ scene.remove(grid); grid.geometry.dispose(); grid.material.dispose(); }
+  const nx = Math.min(4000, Math.max(1, Math.round(arena.w/arena.cell)));
+  const nz = Math.min(4000, Math.max(1, Math.round(arena.d/arena.cell)));
+  const hw = nx*arena.cell/2, hd = nz*arena.cell/2;
+  const pos = [], col = [];
+  const cMain = new THREE.Color(0x8a5f24), cLine = new THREE.Color(0x261f16);
+  for(let i=0;i<=nx;i++){
+    const x = -hw + i*arena.cell;
+    const c = (i*2===nx) ? cMain : cLine;
+    pos.push(x,0,-hd, x,0,hd); col.push(c.r,c.g,c.b, c.r,c.g,c.b);
+  }
+  for(let j=0;j<=nz;j++){
+    const z = -hd + j*arena.cell;
+    const c = (j*2===nz) ? cMain : cLine;
+    pos.push(-hw,0,z, hw,0,z); col.push(c.r,c.g,c.b, c.r,c.g,c.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col,3));
+  grid = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors:true }));
+  grid.visible = (typeof gridOn === 'undefined') ? true : gridOn;
+  scene.add(grid);
+}
+buildGrid();
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(5000,5000),
+  new THREE.ShadowMaterial({ opacity:0.28 })
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.08;
+orbit.maxDistance = 1500;
+orbit.target.set(0,0.7,0);
+orbit.update();
+
+const gizmo = new TransformControls(camera, renderer.domElement);
+gizmo.setSize(0.9);
+scene.add(gizmo);
+gizmo.addEventListener('dragging-changed', e => { orbit.enabled = !e.value; });
+gizmo.addEventListener('objectChange', () => { if(selected) refreshPanelFromObject(); });
+
+// ---------- State ----------
+let objects = [];
+let selected = null;
+let counter = { cube:0, sphere:0, cylinder:0, cone:0, torus:0, plane:0, cutter:0, sketch:0, model:0 };
+let wireframeOn = false;
+let mixers = [];
+const clock = new THREE.Clock();
+
+const palette = ['#e8983a','#c14d3a','#5c8a5c','#4a7fa8','#a86bc9','#d9c14d','#e0dccf','#3a352a'];
+const labels = { cube:'Kub', sphere:'Kürə', cylinder:'Silindr', cone:'Konus', torus:'Halqa', plane:'Müstəvi', cutter:'Kəsici', sketch:'Eskiz' };
+
+function makeGeometry(type){
+  switch(type){
+    case 'cube': return new THREE.BoxGeometry(1,1,1);
+    case 'sphere': return new THREE.SphereGeometry(0.65,32,24);
+    case 'cylinder': return new THREE.CylinderGeometry(0.55,0.55,1.2,32);
+    case 'cone': return new THREE.ConeGeometry(0.6,1.2,32);
+    case 'torus': return new THREE.TorusGeometry(0.55,0.2,20,36);
+    case 'plane': return new THREE.PlaneGeometry(1.4,1.4,1,1);
+    case 'cutter': return new THREE.BoxGeometry(1,1,1);
+  }
+}
+
+function addPrimitive(type){
+  counter[type]++;
+  const geo = makeGeometry(type);
+  let mat;
+  if(type==='cutter'){
+    mat = new THREE.MeshStandardMaterial({ color:0xe0574a, transparent:true, opacity:0.42, roughness:0.4, depthWrite:false });
+  } else {
+    const color = new THREE.Color(palette[objects.length % palette.length]);
+    mat = new THREE.MeshStandardMaterial({ color, roughness:0.5, metalness:0.08, wireframe:wireframeOn });
+  }
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = type!=='cutter';
+  mesh.receiveShadow = true;
+  mesh.position.set((Math.random()-0.5)*1.2, type==='plane'?0.01:0.7, (Math.random()-0.5)*1.2);
+  if(type==='plane') mesh.rotation.x = -Math.PI/2;
+  scene.add(mesh);
+  const id = 'obj_'+Date.now()+'_'+Math.floor(Math.random()*999);
+  const rec = { mesh, id, name: labels[type] + ' ' + counter[type], isCutter: type==='cutter' };
+  objects.push(rec);
+  selectObject(rec);
+  renderList();
+  toast(labels[type] + ' əlavə olundu');
+  return rec;
+}
+
+// ---------- Selection & panel ----------
+function selectObject(rec){
+  if(paintMode && selected!==rec) setPaintMode(false);
+  selected = rec;
+  gizmo.attach(rec.mesh);
+  refreshPanelFromObject();
+  renderList();
+  document.getElementById('selectedPanel').style.display = 'block';
+  document.getElementById('emptyHint').style.display = 'none';
+  document.getElementById('cutApplyBtn').style.display = rec.isCutter ? 'flex' : 'none';
+  updateTexUI();
+}
+
+function deselect(){
+  if(paintMode) setPaintMode(false);
+  selected = null;
+  gizmo.detach();
+  document.getElementById('selectedPanel').style.display = 'none';
+  if(objects.length===0) document.getElementById('emptyHint').style.display = 'block';
+  renderList();
+}
+
+// Real size in metres (1 unit = 1 m), measured along the object's local axes
+const _lb = new THREE.Box3(), _lq = new THREE.Quaternion(), _ls = new THREE.Vector3();
+function localSize(m){
+  _lq.copy(m.quaternion);
+  m.quaternion.identity();
+  m.updateMatrixWorld(true);
+  _lb.setFromObject(m);
+  _lb.getSize(_ls);
+  m.quaternion.copy(_lq);
+  m.updateMatrixWorld(true);
+  return _ls.clone();
+}
+
+function refreshPanelFromObject(){
+  if(!selected) return;
+  const m = selected.mesh;
+  posX.value = fmtU(m.position.x);
+  posY.value = fmtU(m.position.y);
+  posZ.value = fmtU(m.position.z);
+  rotX.value = THREE.MathUtils.radToDeg(m.rotation.x).toFixed(0);
+  rotY.value = THREE.MathUtils.radToDeg(m.rotation.y).toFixed(0);
+  rotZ.value = THREE.MathUtils.radToDeg(m.rotation.z).toFixed(0);
+  const sz = localSize(m);
+  sclX.value = fmtU(sz.x);
+  sclY.value = fmtU(sz.y);
+  sclZ.value = fmtU(sz.z);
+  renderColorRow();
+}
+
+function applyPanelToObject(ev){
+  if(!selected) return;
+  const m = selected.mesh;
+  const isSize = ev && ev.target && /^scl/.test(ev.target.id);
+  const curSize = isSize ? localSize(m) : null;
+  m.position.set(fromDisp(parseFloat(posX.value)||0), fromDisp(parseFloat(posY.value)||0), fromDisp(parseFloat(posZ.value)||0));
+  m.rotation.set(
+    THREE.MathUtils.degToRad(parseFloat(rotX.value)||0),
+    THREE.MathUtils.degToRad(parseFloat(rotY.value)||0),
+    THREE.MathUtils.degToRad(parseFloat(rotZ.value)||0)
+  );
+  if(isSize){
+    const want = [sclX,sclY,sclZ].map(i=>fromDisp(parseFloat(i.value)));
+    ['x','y','z'].forEach((ax,i)=>{
+      if(!(want[i]>0) || !(curSize[ax]>0)) return;
+      m.scale[ax] = m.scale[ax] * want[i] / curSize[ax];
+    });
+  }
+}
+['posX','posY','posZ','rotX','rotY','rotZ','sclX','sclY','sclZ'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', applyPanelToObject);
+});
+
+function renderColorRow(){
+  const row = document.getElementById('colorRow');
+  row.innerHTML = '';
+  palette.forEach(c=>{
+    const b = document.createElement('button');
+    b.className = 'swatch-btn';
+    b.style.background = c;
+    const _st = selected ? getTex(selected.mesh) : null;
+    const _cur = selected ? (_st ? _st.baseColor : '#'+selected.mesh.material.color.getHexString()) : '';
+    if(_cur === c) b.classList.add('active');
+    b.addEventListener('click', ()=>{
+      if(!selected) return;
+      const st2 = getTex(selected.mesh);
+      if(st2){ st2.baseColor = c; redrawTex(selected.mesh); }
+      else {
+        const mt = selected.mesh.material;
+        if(mt.map || mt.vertexColors){ mt.map = null; mt.vertexColors = false; mt.needsUpdate = true; }
+        mt.color.set(c);
+      }
+      renderColorRow();
+      renderList();
+    });
+    row.appendChild(b);
+  });
+}
+
+// ---------- Object list ----------
+function renderList(){
+  const list = document.getElementById('objList');
+  list.innerHTML = '';
+  document.getElementById('sheet-title').textContent = `Obyektlər (${objects.length})`;
+  objects.forEach(rec=>{
+    const item = document.createElement('div');
+    item.className = 'obj-item' + (selected===rec ? ' active':'');
+    const sw = document.createElement('div');
+    sw.className = 'swatch';
+    const _lst = getTex(rec.mesh);
+    let swColor = '#a89e8a';
+    if(_lst) swColor = _lst.baseColor;
+    else if(rec.mesh.isMesh && rec.mesh.material && rec.mesh.material.color){
+      swColor = '#' + rec.mesh.material.color.getHexString();
+    } else {
+      let found = null;
+      rec.mesh.traverse?.(ch=>{
+        if(!found && ch.isMesh && ch.material){
+          const m = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+          if(m && m.color) found = '#' + m.color.getHexString();
+        }
+      });
+      if(found) swColor = found;
+    }
+    sw.style.background = swColor;
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = (rec.isCutter ? '✂ ' : '') + (rec.mixer ? '▶ ' : '') + rec.name;
+    const del = document.createElement('div');
+    del.className = 'del';
+    del.textContent = '✕';
+    del.addEventListener('click', (e)=>{ e.stopPropagation(); removeObject(rec); });
+    item.appendChild(sw); item.appendChild(name); item.appendChild(del);
+    item.addEventListener('click', ()=> selectObject(rec));
+    list.appendChild(item);
+  });
+  if(objects.length===0){
+    document.getElementById('emptyHint').style.display = 'block';
+  }
+}
+
+function disposeObject3D(obj){
+  obj.traverse(ch=>{
+    if(ch.geometry) ch.geometry.dispose();
+    if(ch.material){
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      mats.forEach(m=>{
+        if(m.map) m.map.dispose();
+        if(m.normalMap) m.normalMap.dispose();
+        if(m.roughnessMap) m.roughnessMap.dispose();
+        if(m.metalnessMap) m.metalnessMap.dispose();
+        if(m.emissiveMap) m.emissiveMap.dispose();
+        if(m.aoMap) m.aoMap.dispose();
+        m.dispose();
+      });
+    }
+  });
+}
+function removeObject(rec){
+  if(rec.mixer){
+    mixers = mixers.filter(m=>m!==rec.mixer);
+    rec.mixer.stopAllAction();
+    rec.mixer.uncacheRoot(rec.mesh);
+  }
+  scene.remove(rec.mesh);
+  disposeObject3D(rec.mesh);
+  objects = objects.filter(o=>o!==rec);
+  if(selected===rec) deselect();
+  renderList();
+  toast('Silindi');
+}
+
+// ---------- Buttons: add primitives + name popover ----------
+const namePopover = document.getElementById('namePopover');
+const namePopoverInput = document.getElementById('namePopoverInput');
+let pendingRec = null;
+
+function showNamePopoverFor(btnEl, rec){
+  pendingRec = rec;
+  const r = btnEl.getBoundingClientRect();
+  namePopover.style.top = Math.max(8, Math.min(window.innerHeight-70, r.top)) + 'px';
+  namePopover.style.left = (r.right + 8) + 'px';
+  namePopoverInput.value = rec.name;
+  namePopover.classList.add('show');
+  namePopoverInput.focus();
+  namePopoverInput.select();
+}
+function confirmNamePopover(){
+  if(pendingRec){
+    const v = namePopoverInput.value.trim();
+    if(v){ pendingRec.name = v; renderList(); }
+  }
+  pendingRec = null;
+  namePopover.classList.remove('show');
+}
+document.getElementById('namePopoverConfirm').addEventListener('click', confirmNamePopover);
+namePopoverInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') confirmNamePopover(); });
+namePopover.addEventListener('click', (e)=> e.stopPropagation());
+document.addEventListener('pointerdown', (e)=>{
+  if(namePopover.classList.contains('show') && !namePopover.contains(e.target)) confirmNamePopover();
+});
+
+document.querySelectorAll('.rail-btn[data-add]').forEach(btn=>{
+  btn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    const rec = addPrimitive(btn.dataset.add);
+    showNamePopoverFor(btn, rec);
+  });
+});
+
+document.getElementById('dupBtn').addEventListener('click', ()=>{
+  if(!selected) return;
+  const clone = selected.mesh.clone(true);
+  if(clone.isMesh && selected.mesh.isMesh && selected.mesh.material){
+    clone.material = selected.mesh.material.clone();
+  }
+  cloneTexState(selected.mesh, clone);
+  clone.position.x += 0.5;
+  scene.add(clone);
+  const id = 'obj_'+Date.now()+'_'+Math.floor(Math.random()*999);
+  const rec = { mesh: clone, id, name: selected.name + ' (kopya)', isCutter: selected.isCutter, mixer: null, actions: [] };
+  if(selected.mixer && selected.actions && selected.actions.length){
+    const mixer = new THREE.AnimationMixer(clone);
+    rec.mixer = mixer;
+    mixers.push(mixer);
+    selected.actions.forEach(a=>{
+      const clip = a.getClip();
+      if(clip){
+        const action = mixer.clipAction(clip);
+        action.play();
+        rec.actions.push(action);
+      }
+    });
+  }
+  objects.push(rec);
+  selectObject(rec);
+  toast('Kopyalandı');
+});
+
+document.getElementById('delBtn').addEventListener('click', ()=>{
+  if(selected) removeObject(selected);
+});
+
+document.getElementById('renameBtn').addEventListener('click', ()=>{
+  if(!selected) return;
+  const n = prompt('Yeni ad:', selected.name);
+  if(n && n.trim()){ selected.name = n.trim(); renderList(); }
+});
+
+document.querySelectorAll('.gizmo-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.gizmo-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    gizmo.setMode(btn.dataset.mode);
+  });
+});
+
+document.getElementById('resetCam').addEventListener('click', ()=>{
+  camera.position.set(5,4.5,7);
+  orbit.target.set(0,0.7,0);
+  orbit.update();
+});
+
+var gridOn = true;
+const gridPopover = document.getElementById('gridPopover');
+const gridBtn = document.getElementById('toggleGrid');
+function fillGridInputs(){
+  gridW.value = +toDisp(arena.w).toFixed(UNITS[unit].d);
+  gridD.value = +toDisp(arena.d).toFixed(UNITS[unit].d);
+  gridCell.value = +toDisp(arena.cell).toFixed(UNITS[unit].d);
+  gridShow.checked = gridOn;
+  document.querySelectorAll('.unitLbl').forEach(el=> el.textContent = unit);
+  document.querySelectorAll('#unitSeg button').forEach(b=> b.classList.toggle('active', b.dataset.u===unit));
+}
+gridBtn.addEventListener('click', (e)=>{
+  e.stopPropagation();
+  fillGridInputs();
+  gridPopover.classList.toggle('show');
+});
+gridPopover.addEventListener('pointerdown', e=> e.stopPropagation());
+document.querySelectorAll('#unitSeg button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    unit = b.dataset.u;
+    fillGridInputs();
+    if(selected) refreshPanelFromObject();
+  });
+});
+document.getElementById('gridApply').addEventListener('click', ()=>{
+  const w = fromDisp(parseFloat(gridW.value)), d = fromDisp(parseFloat(gridD.value)), c = fromDisp(parseFloat(gridCell.value));
+  if(!(w>0) || !(d>0) || !(c>0)){ toast('Dəyərlər düzgün deyil'); return; }
+  arena = { w, d, cell:c };
+  gridOn = gridShow.checked;
+  buildGrid();
+  gridBtn.classList.toggle('active', gridOn);
+  gridPopover.classList.remove('show');
+  toast('Arena yeniləndi');
+});
+
+document.getElementById('toggleWire').addEventListener('click', (e)=>{
+  wireframeOn = !wireframeOn;
+  objects.forEach(o=>{
+    if(o.isCutter) return;
+    o.mesh.traverse(ch=>{
+      if(ch.isMesh && ch.material){
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        mats.forEach(m=>{ m.wireframe = wireframeOn; });
+      }
+    });
+  });
+  e.currentTarget.classList.toggle('active', wireframeOn);
+});
+
+// ---------- Fullscreen + landscape ----------
+const fsBtn = document.getElementById('fsBtn');
+function enterFullscreenLandscape(silent){
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if(req){
+    req.call(el).then(()=>{
+      if(screen.orientation && screen.orientation.lock){
+        screen.orientation.lock('landscape').catch(()=>{});
+      }
+    }).catch(()=>{ if(!silent) toast('Tam ekran bu brauzerdə dəstəklənmir'); });
+  } else if(!silent){
+    toast('Tam ekran bu brauzerdə dəstəklənmir');
+  }
+}
+fsBtn.addEventListener('click', (e)=>{
+  e.stopPropagation();
+  if(!document.fullscreenElement){ enterFullscreenLandscape(false); }
+  else { (document.exitFullscreen||document.webkitExitFullscreen).call(document); }
+});
+document.addEventListener('fullscreenchange', ()=>{
+  fsBtn.classList.toggle('active', !!document.fullscreenElement);
+});
+let triedAutoFs = false;
+document.addEventListener('pointerdown', ()=>{
+  if(!triedAutoFs && !document.fullscreenElement){
+    triedAutoFs = true;
+    enterFullscreenLandscape(true);
+  }
+}, { once:true, capture:true });
+
+// ---------- Boolean cut ----------
+let csgModulePromise = null;
+function loadCSG(){
+  if(!csgModulePromise) csgModulePromise = import('three-bvh-csg');
+  return csgModulePromise;
+}
+let cutting = false;
+async function applyCut(cutterRec){
+  if(cutting) return;
+  cutting = true;
+  toast('Kəsilir…');
+  try{
+    const { Evaluator, Brush, SUBTRACTION } = await loadCSG();
+    const evaluator = new Evaluator();
+    const cutterMesh = cutterRec.mesh;
+    cutterMesh.updateMatrixWorld(true);
+    const cutterBox = new THREE.Box3().setFromObject(cutterMesh);
+
+    const cutterBrush = new Brush(cutterMesh.geometry);
+    cutterBrush.position.copy(cutterMesh.position);
+    cutterBrush.rotation.copy(cutterMesh.rotation);
+    cutterBrush.scale.copy(cutterMesh.scale);
+    cutterBrush.updateMatrixWorld(true);
+
+    let cutCount = 0;
+    for(const rec of objects.slice()){
+      if(rec===cutterRec || rec.isCutter) continue;
+      const targetMesh = rec.mesh;
+      targetMesh.updateMatrixWorld(true);
+      const targetBox = new THREE.Box3().setFromObject(targetMesh);
+      if(!targetBox.intersectsBox(cutterBox)) continue;
+
+      try{
+        const targetBrush = new Brush(targetMesh.geometry);
+        targetBrush.position.copy(targetMesh.position);
+        targetBrush.rotation.copy(targetMesh.rotation);
+        targetBrush.scale.copy(targetMesh.scale);
+        targetBrush.updateMatrixWorld(true);
+
+        const result = evaluator.evaluate(targetBrush, cutterBrush, SUBTRACTION);
+        result.material = targetMesh.material;
+        result.castShadow = true;
+        result.receiveShadow = true;
+
+        scene.remove(targetMesh);
+        targetMesh.geometry.dispose();
+        scene.add(result);
+        if(texStates.has(targetMesh)) texStates.set(result, texStates.get(targetMesh));
+        rec.mesh = result;
+        if(selected===rec){ gizmo.detach(); gizmo.attach(result); }
+        cutCount++;
+      }catch(innerErr){
+        console.error('Kəsmə xətası (bir obyekt üçün):', innerErr);
+      }
+    }
+    removeObject(cutterRec);
+    toast(cutCount>0 ? cutCount+' obyektdən kəsildi' : 'Kəsişən obyekt tapılmadı');
+  }catch(err){
+    console.error(err);
+    toast('Kəsmə aləti yüklənmədi — internetə bağlantını yoxla');
+  } finally {
+    cutting = false;
+  }
+}
+document.getElementById('cutApplyBtn').addEventListener('click', ()=>{
+  if(selected && selected.isCutter) applyCut(selected);
+});
+
+// ---------- 2D sketch → 3D extrude ----------
+let sketchMode = false;
+let sketchPoints = [];
+let sketchObjs = [];
+const sketchPlane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+const sketchBtn = document.getElementById('sketchBtn');
+const sketchBar = document.getElementById('sketchBar');
+const sketchCount = document.getElementById('sketchCount');
+const sketchFinishBtn = document.getElementById('sketchFinish');
+
+function enterSketchMode(){
+  sketchMode = true;
+  sketchPoints = [];
+  sketchObjs = [];
+  document.body.classList.add('sketch-mode');
+  sketchBtn.classList.add('active');
+  deselect();
+  updateSketchBar();
+}
+function exitSketchMode(){
+  sketchMode = false;
+  document.body.classList.remove('sketch-mode');
+  sketchBtn.classList.remove('active');
+  sketchObjs.forEach(o=>{ scene.remove(o); if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); });
+  sketchObjs = [];
+  sketchPoints = [];
+}
+function updateSketchBar(){
+  sketchCount.textContent = sketchPoints.length + ' nöqtə';
+  sketchFinishBtn.disabled = sketchPoints.length < 3;
+}
+function addSketchPoint(x,z){
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.055,12,10), new THREE.MeshBasicMaterial({ color:0x5fb0ad }));
+  dot.position.set(x,0.02,z);
+  scene.add(dot);
+  sketchObjs.push(dot);
+  if(sketchPoints.length>0){
+    const prev = sketchPoints[sketchPoints.length-1];
+    const geo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(prev.x,0.02,prev.z), new THREE.Vector3(x,0.02,z)
+    ]);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color:0x5fb0ad }));
+    scene.add(line);
+    sketchObjs.push(line);
+  }
+  sketchPoints.push({x,z});
+  updateSketchBar();
+}
+function undoSketchPoint(){
+  if(sketchPoints.length===0) return;
+  sketchPoints.pop();
+  const last = sketchObjs.pop();
+  if(last){ scene.remove(last); if(last.geometry) last.geometry.dispose(); if(last.material) last.material.dispose(); }
+  if(sketchPoints.length>0){
+    const last2 = sketchObjs.pop();
+    if(last2){ scene.remove(last2); if(last2.geometry) last2.geometry.dispose(); if(last2.material) last2.material.dispose(); }
+  }
+  updateSketchBar();
+}
+function finishSketch(){
+  if(sketchPoints.length<3) return;
+  const hStr = prompt('Modelin hündürlüyü (metr):', '1');
+  const height = parseFloat(hStr);
+  if(!height || height<=0){ toast('Hündürlük düzgün deyil'); return; }
+
+  const shape = new THREE.Shape();
+  shape.moveTo(sketchPoints[0].x, sketchPoints[0].z);
+  for(let i=1;i<sketchPoints.length;i++) shape.lineTo(sketchPoints[i].x, sketchPoints[i].z);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, { depth:height, bevelEnabled:false, curveSegments:24 });
+  geo.rotateX(-Math.PI/2);
+  geo.computeBoundingBox();
+  geo.translate(0, -geo.boundingBox.min.y, 0);
+  geo.computeVertexNormals();
+
+  const color = new THREE.Color(palette[objects.length % palette.length]);
+  const mat = new THREE.MeshStandardMaterial({ color, roughness:0.5, metalness:0.08, wireframe:wireframeOn });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  scene.add(mesh);
+
+  counter.sketch++;
+  const id = 'obj_'+Date.now()+'_'+Math.floor(Math.random()*999);
+  const rec = { mesh, id, name: labels.sketch + ' ' + counter.sketch, isCutter:false };
+  objects.push(rec);
+
+  exitSketchMode();
+  selectObject(rec);
+  renderList();
+  toast('3D model yaradıldı');
+  showNamePopoverFor(sketchBtn, rec);
+}
+
+sketchBtn.addEventListener('click', (e)=>{
+  e.stopPropagation();
+  if(sketchMode){ exitSketchMode(); } else { enterSketchMode(); }
+});
+document.getElementById('sketchUndo').addEventListener('click', undoSketchPoint);
+document.getElementById('sketchCancel').addEventListener('click', exitSketchMode);
+document.getElementById('sketchFinish').addEventListener('click', finishSketch);
+
+// ---------- Foto + Boyama ----------
+const texStates = new WeakMap();
+const GRID_N = 16;          // hər üzdə 16x16 xana
+const TILE = 512;           // hər üz üçün piksel ölçüsü
+const CELL = TILE / GRID_N;
+let paintMode = false;
+let paintRec = null;
+let paintTool = 'brush';
+let paintColor = '#e8983a';
+
+const photoInput = document.getElementById('photoInput');
+const photoPrev = document.getElementById('photoPrev');
+
+function getTex(mesh){ return texStates.get(mesh) || null; }
+function canAtlas(rec){
+  const st = getTex(rec.mesh);
+  if(st) return st.kind === 'atlas';
+  return !rec.isCutter && rec.mesh.geometry.type === 'BoxGeometry';
+}
+
+function makeCanvasTexture(canvas){
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function makeAtlasCanvases(st){
+  st.canvas = document.createElement('canvas');
+  st.canvas.width = TILE*3; st.canvas.height = TILE*2;
+  st.base = document.createElement('canvas');
+  st.base.width = TILE*3; st.base.height = TILE*2;
+  st.texture = makeCanvasTexture(st.canvas);
+  st.texture.generateMipmaps = false;
+  st.texture.minFilter = THREE.LinearFilter;
+}
+// Kubun 6 üzünü 3x2 atlasda yerləşdirir ki, hər üz ayrıca boyana bilsin
+function remapBoxUV(geo){
+  const uv = geo.attributes.uv;
+  for(let f=0; f<6; f++){
+    const c = f%3, r = Math.floor(f/3);
+    for(let i=0;i<4;i++){
+      const idx = f*4+i;
+      uv.setXY(idx, (c+uv.getX(idx))/3, (1-(r+1)/2) + uv.getY(idx)/2);
+    }
+  }
+  uv.needsUpdate = true;
+}
+
+function ensureTex(mesh, isCutter){
+  let st = getTex(mesh);
+  if(st) return st;
+  const mat = mesh.material;
+  st = { kind:'plain', baseColor:'#'+mat.color.getHexString(), photo:null, mode:'all', cells:null, grid:false, canvas:null, base:null, texture:null };
+  if(!isCutter && mesh.geometry.type === 'BoxGeometry'){
+    st.kind = 'atlas';
+    mesh.geometry = mesh.geometry.clone();
+    remapBoxUV(mesh.geometry);
+    st.cells = Array.from({length:6}, ()=> new Array(GRID_N*GRID_N).fill(null));
+    makeAtlasCanvases(st);
+  }
+  texStates.set(mesh, st);
+  return st;
+}
+
+function cloneTexState(src, dst){
+  const s = getTex(src);
+  if(!s) return;
+  const st = Object.assign({}, s, { grid:false });
+  if(s.kind === 'atlas'){
+    st.cells = s.cells.map(a=>a.slice());
+    dst.geometry = src.geometry.clone();
+    makeAtlasCanvases(st);
+  } else if(s.photo){
+    st.texture = makeCanvasTexture(s.photo);
+  } else {
+    st.texture = null;
+  }
+  texStates.set(dst, st);
+  redrawTex(dst);
+}
+
+function drawCover(ctx, img, x, y, w, h){
+  const ir = img.width/img.height, tr = w/h;
+  let sw = img.width, sh = img.height, sx = 0, sy = 0;
+  if(ir > tr){ sw = img.height*tr; sx = (img.width-sw)/2; }
+  else { sh = img.width/tr; sy = (img.height-sh)/2; }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+function redrawTex(mesh){
+  const st = getTex(mesh);
+  if(!st) return;
+  const mat = mesh.material;
+  if(st.kind === 'plain'){
+    if(st.photo){
+      if(mat.map !== st.texture || mat.vertexColors){ mat.map = st.texture; mat.vertexColors = false; mat.needsUpdate = true; }
+      mat.color.set(0xffffff);
+    } else {
+      if(mat.map){ mat.map = null; mat.needsUpdate = true; }
+      mat.color.set(st.baseColor);
+    }
+    return;
+  }
+  const W = TILE*3, H = TILE*2;
+  const b = st.base.getContext('2d');
+  b.fillStyle = st.baseColor;
+  b.fillRect(0,0,W,H);
+  for(let f=0; f<6; f++){
+    const x0 = (f%3)*TILE, y0 = Math.floor(f/3)*TILE;
+    if(st.photo && (st.mode === 'all' || f === 4)) drawCover(b, st.photo, x0, y0, TILE, TILE);
+    const cells = st.cells[f];
+    for(let i=0; i<cells.length; i++){
+      if(!cells[i]) continue;
+      b.fillStyle = cells[i];
+      b.fillRect(x0 + (i%GRID_N)*CELL, y0 + Math.floor(i/GRID_N)*CELL, CELL, CELL);
+    }
+  }
+  const ctx = st.canvas.getContext('2d');
+  ctx.drawImage(st.base, 0, 0);
+  if(st.grid){
+    ctx.strokeStyle = 'rgba(0,0,0,.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for(let f=0; f<6; f++){
+      const x0 = (f%3)*TILE, y0 = Math.floor(f/3)*TILE;
+      for(let k=0; k<=GRID_N; k++){
+        ctx.moveTo(x0+k*CELL, y0); ctx.lineTo(x0+k*CELL, y0+TILE);
+        ctx.moveTo(x0, y0+k*CELL); ctx.lineTo(x0+TILE, y0+k*CELL);
+      }
+    }
+    ctx.stroke();
+    ctx.lineWidth = 6;
+    for(let f=0; f<6; f++) ctx.strokeRect((f%3)*TILE, Math.floor(f/3)*TILE, TILE, TILE);
+  }
+  st.texture.needsUpdate = true;
+  if(mat.map !== st.texture){ mat.map = st.texture; mat.needsUpdate = true; }
+  mat.color.set(0xffffff);
+}
+
+function pixelHex(canvas, x, y){
+  const px = Math.max(0, Math.min(canvas.width-1, Math.floor(x)));
+  const py = Math.max(0, Math.min(canvas.height-1, Math.floor(y)));
+  const d = canvas.getContext('2d').getImageData(px, py, 1, 1).data;
+  return '#' + [d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+function decodeUV(uv){
+  const c = Math.min(2, Math.max(0, Math.floor(uv.x*3)));
+  const vy = 1 - uv.y;
+  const r = Math.min(1, Math.max(0, Math.floor(vy*2)));
+  const lx = uv.x*3 - c, ly = vy*2 - r;
+  const cx = Math.min(GRID_N-1, Math.max(0, Math.floor(lx*GRID_N)));
+  const cy = Math.min(GRID_N-1, Math.max(0, Math.floor(ly*GRID_N)));
+  return { c, r, lx, ly, f: r*3+c, i: cy*GRID_N+cx };
+}
+
+function sampleColor(mesh, uv){
+  const st = getTex(mesh);
+  if(!st) return null;
+  if(st.kind === 'atlas'){
+    const d = decodeUV(uv);
+    return pixelHex(st.base, (d.c+d.lx)*TILE, (d.r+d.ly)*TILE);
+  }
+  if(st.photo) return pixelHex(st.photo, uv.x*st.photo.width, (1-uv.y)*st.photo.height);
+  return st.baseColor;
+}
+
+function setPaintColor(hex){
+  if(!hex) return;
+  paintColor = hex;
+  document.getElementById('paintColor').value = hex;
+}
+function setTool(t){ paintTool = t; updateTexUI(); }
+
+function handlePaintHit(rec, uv){
+  const st = getTex(rec.mesh);
+  if(!st || st.kind !== 'atlas') return;
+  const d = decodeUV(uv);
+  if(paintTool === 'pick'){
+    setPaintColor(sampleColor(rec.mesh, uv));
+    setTool('brush');
+    return;
+  }
+  if(paintTool === 'brush') st.cells[d.f][d.i] = paintColor;
+  else if(paintTool === 'eraser') st.cells[d.f][d.i] = null;
+  else if(paintTool === 'fill') st.cells[d.f].fill(paintColor);
+  redrawTex(rec.mesh);
+}
+
+function setPaintMode(on){
+  if(on){
+    if(!selected || !canAtlas(selected)){ toast('Boyama yalnız kub üçündür'); return; }
+    const st = ensureTex(selected.mesh, selected.isCutter);
+    paintMode = true;
+    paintRec = selected;
+    st.grid = true;
+    redrawTex(selected.mesh);
+    gizmo.visible = false;
+    gizmo.enabled = false;
+  } else {
+    if(!paintMode) return;
+    paintMode = false;
+    if(paintRec && objects.includes(paintRec)){
+      const st = getTex(paintRec.mesh);
+      if(st){ st.grid = false; redrawTex(paintRec.mesh); }
+    }
+    paintRec = null;
+    gizmo.visible = true;
+    gizmo.enabled = true;
+  }
+  updateTexUI();
+}
+
+function updateTexUI(){
+  const sec = document.getElementById('texSection');
+  if(!selected || selected.isCutter){ sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+  const st = getTex(selected.mesh);
+  const atlas = canAtlas(selected);
+  document.getElementById('photoModeSeg').style.display = atlas ? 'grid' : 'none';
+  document.getElementById('photoModeHint').style.display = atlas ? 'block' : 'none';
+  document.querySelectorAll('#photoModeSeg button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.pm === (st ? st.mode : 'all'));
+  });
+  const hasPhoto = !!(st && st.photo);
+  document.getElementById('photoDelBtn').disabled = !hasPhoto;
+  document.getElementById('photoDelBtn').style.opacity = hasPhoto ? 1 : .4;
+  if(hasPhoto){
+    const sc = Math.min(1, 300/Math.max(st.photo.width, st.photo.height));
+    photoPrev.width = Math.max(1, Math.round(st.photo.width*sc));
+    photoPrev.height = Math.max(1, Math.round(st.photo.height*sc));
+    photoPrev.getContext('2d').drawImage(st.photo, 0, 0, photoPrev.width, photoPrev.height);
+    photoPrev.style.display = 'block';
+  } else {
+    photoPrev.style.display = 'none';
+  }
+  document.getElementById('photoPrevHint').style.display = hasPhoto ? 'block' : 'none';
+  const pt = document.getElementById('paintToggle');
+  pt.style.display = atlas ? 'flex' : 'none';
+  pt.classList.toggle('active', paintMode);
+  pt.textContent = paintMode ? '✓ Boyamanı bitir' : '🎨 Boyama rejimi';
+  document.getElementById('paintTools').style.display = paintMode ? 'block' : 'none';
+  document.querySelectorAll('#toolSeg button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.tool === paintTool);
+  });
+}
+
+function applyPhoto(rec, canvas){
+  const st = ensureTex(rec.mesh, rec.isCutter);
+  st.photo = canvas;
+  if(st.kind === 'plain'){
+    if(st.texture) st.texture.dispose();
+    st.texture = makeCanvasTexture(canvas);
+  }
+  redrawTex(rec.mesh);
+  if(selected === rec) updateTexUI();
+  renderList();
+}
+
+document.getElementById('photoUpBtn').addEventListener('click', ()=>{
+  if(selected) photoInput.click();
+});
+photoInput.addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  const rec = selected;
+  if(!file || !rec) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = ()=>{
+    const max = 1024;
+    const sc = Math.min(1, max/Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width*sc));
+    c.height = Math.max(1, Math.round(img.height*sc));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    if(!objects.includes(rec)) return;
+    applyPhoto(rec, c);
+    toast('Foto qoyuldu');
+  };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); toast('Foto açılmadı'); };
+  img.src = url;
+});
+
+document.getElementById('photoDelBtn').addEventListener('click', ()=>{
+  if(!selected) return;
+  const st = getTex(selected.mesh);
+  if(!st || !st.photo) return;
+  st.photo = null;
+  if(st.kind === 'plain' && st.texture){ st.texture.dispose(); st.texture = null; }
+  redrawTex(selected.mesh);
+  updateTexUI();
+  toast('Foto silindi');
+});
+
+document.querySelectorAll('#photoModeSeg button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    if(!selected || !canAtlas(selected)) return;
+    const st = ensureTex(selected.mesh, selected.isCutter);
+    st.mode = btn.dataset.pm;
+    redrawTex(selected.mesh);
+    updateTexUI();
+  });
+});
+
+photoPrev.addEventListener('click', (e)=>{
+  const st = selected && getTex(selected.mesh);
+  if(!st || !st.photo) return;
+  const r = photoPrev.getBoundingClientRect();
+  const x = (e.clientX-r.left)/r.width*st.photo.width;
+  const y = (e.clientY-r.top)/r.height*st.photo.height;
+  setPaintColor(pixelHex(st.photo, x, y));
+  toast('Rəng fotodan götürüldü');
+});
+
+document.getElementById('paintToggle').addEventListener('click', ()=> setPaintMode(!paintMode));
+document.querySelectorAll('#toolSeg button').forEach(btn=>{
+  btn.addEventListener('click', ()=> setTool(btn.dataset.tool));
+});
+document.getElementById('paintColor').addEventListener('input', (e)=>{ paintColor = e.target.value; });
+document.getElementById('paintClear').addEventListener('click', ()=>{
+  if(!paintRec) return;
+  const st = getTex(paintRec.mesh);
+  if(!st || !st.cells) return;
+  st.cells.forEach(a=>a.fill(null));
+  redrawTex(paintRec.mesh);
+  toast('Boya təmizləndi');
+});
+
+// ---------- Canvas tap: select object OR place sketch point ----------
+let downPos = null;
+renderer.domElement.addEventListener('pointerdown', (e)=>{ downPos = {x:e.clientX,y:e.clientY}; });
+renderer.domElement.addEventListener('pointerup', (e)=>{
+  if(!downPos) return;
+  const dx = e.clientX-downPos.x, dy = e.clientY-downPos.y;
+  if(Math.sqrt(dx*dx+dy*dy) > 6) { downPos=null; return; }
+  downPos = null;
+  if(gizmo.dragging) return;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mouse = new THREE.Vector2(
+    ((e.clientX-rect.left)/rect.width)*2-1,
+    -((e.clientY-rect.top)/rect.height)*2+1
+  );
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(mouse, camera);
+
+  if(sketchMode){
+    const pt = new THREE.Vector3();
+    if(raycaster.ray.intersectPlane(sketchPlane, pt)){
+      addSketchPoint(pt.x, pt.z);
+    }
+    return;
+  }
+
+  if(paintMode && paintRec){
+    const ph = raycaster.intersectObject(paintRec.mesh, false);
+    if(ph.length>0 && ph[0].uv) handlePaintHit(paintRec, ph[0].uv);
+    return;
+  }
+
+  const roots = objects.map(o=>o.mesh);
+  const hits = raycaster.intersectObjects(roots, true);
+  if(hits.length>0){
+    let hitObj = hits[0].object;
+    const rec = objects.find(o=>{
+      let cur = hitObj;
+      while(cur){
+        if(cur === o.mesh) return true;
+        cur = cur.parent;
+      }
+      return false;
+    });
+    if(rec) selectObject(rec);
+  } else {
+    deselect();
+  }
+});
+
+// ---------- Fayl idxalı: çox format + animasiya ----------
+const modelInput = document.getElementById('modelInput');
+document.getElementById('importBtn').addEventListener('click', (e)=>{ e.stopPropagation(); modelInput.click(); });
+
+function normalizeImportedRoot(root){
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  if(box.isEmpty()) return root;
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  const k = 1.6 / maxDim;
+  const center = new THREE.Vector3();
+  box.getCenter(center);
+  root.position.sub(center.multiplyScalar(k));
+  root.position.y -= box.min.y * k;
+  root.scale.setScalar(k);
+  root.updateMatrixWorld(true);
+  return root;
+}
+
+function setupImportedShadows(root){
+  root.traverse(ch=>{
+    if(ch.isMesh){
+      ch.castShadow = true;
+      ch.receiveShadow = true;
+      if(ch.material){
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        mats.forEach(m=>{
+          if(m){ m.side = THREE.DoubleSide; if(wireframeOn) m.wireframe = true; }
+        });
+      }
+    }
+  });
+}
+
+function addImportedRoot(root, fileName, animations){
+  if(!root){ toast('Faylda 3D model tapılmadı'); return; }
+  let container = root;
+  if(!(root instanceof THREE.Group) && !(root.children && root.children.length)){
+    const g = new THREE.Group();
+    g.add(root);
+    container = g;
+  }
+  normalizeImportedRoot(container);
+  setupImportedShadows(container);
+  scene.add(container);
+
+  counter.model = (counter.model || 0) + 1;
+  const base = (fileName || 'Model').replace(/\.[^.]+$/, '') || 'Model';
+  const id = 'obj_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+  const rec = { mesh: container, id, name: base, isCutter: false, mixer: null, actions: [] };
+
+  const clips = (animations && animations.length) ? animations : (root.animations || []);
+  if(clips.length > 0){
+    const mixer = new THREE.AnimationMixer(container);
+    rec.mixer = mixer;
+    mixers.push(mixer);
+    clips.forEach((clip)=>{
+      const action = mixer.clipAction(clip);
+      action.play();
+      rec.actions.push(action);
+    });
+    toast(base + ' + ' + clips.length + ' animasiya');
+  } else {
+    toast(base + ' əlavə olundu');
+  }
+
+  objects.push(rec);
+  selectObject(rec);
+  renderList();
+}
+
+modelInput.addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  const name = file.name;
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  const url = URL.createObjectURL(file);
+  try{
+    if(ext === 'blend'){
+      toast('.blend brauzerdə açılmır — Blender-də File › Export › glTF (.glb) et');
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    if(ext === 'glb' || ext === 'gltf'){
+      toast('Yüklənir…');
+      const buf = await file.arrayBuffer();
+      new GLTFLoader().parse(buf, '', (gltf)=>{
+        URL.revokeObjectURL(url);
+        addImportedRoot(gltf.scene, name, gltf.animations || []);
+      }, (err)=>{
+        console.error(err);
+        URL.revokeObjectURL(url);
+        toast('GLB/GLTF oxunmadı');
+      });
+      return;
+    }
+
+    if(ext === 'fbx'){
+      toast('Yüklənir…');
+      new FBXLoader().load(url, (obj)=>{
+        URL.revokeObjectURL(url);
+        addImportedRoot(obj, name, obj.animations || []);
+      }, undefined, (err)=>{
+        console.error(err);
+        URL.revokeObjectURL(url);
+        toast('FBX oxunmadı');
+      });
+      return;
+    }
+
+    if(ext === 'obj'){
+      toast('Yüklənir…');
+      const text = await file.text();
+      URL.revokeObjectURL(url);
+      addImportedRoot(new OBJLoader().parse(text), name, []);
+      return;
+    }
+
+    if(ext === 'stl'){
+      toast('Yüklənir…');
+      const buf = await file.arrayBuffer();
+      URL.revokeObjectURL(url);
+      const geo = new STLLoader().parse(buf);
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({ color: 0xb0b0b0, roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide });
+      addImportedRoot(new THREE.Mesh(geo, mat), name, []);
+      return;
+    }
+
+    if(ext === 'dae'){
+      toast('Yüklənir…');
+      new ColladaLoader().load(url, (collada)=>{
+        URL.revokeObjectURL(url);
+        addImportedRoot(collada.scene, name, collada.animations || []);
+      }, undefined, (err)=>{
+        console.error(err);
+        URL.revokeObjectURL(url);
+        toast('Collada (.dae) oxunmadı');
+      });
+      return;
+    }
+
+    if(ext === 'ply'){
+      toast('Yüklənir…');
+      const buf = await file.arrayBuffer();
+      URL.revokeObjectURL(url);
+      const geo = new PLYLoader().parse(buf);
+      if(!geo.attributes.normal) geo.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xb0b0b0, roughness: 0.5, metalness: 0.08, side: THREE.DoubleSide,
+        vertexColors: !!geo.attributes.color
+      });
+      addImportedRoot(new THREE.Mesh(geo, mat), name, []);
+      return;
+    }
+
+    if(ext === '3ds'){
+      toast('Yüklənir…');
+      new TDSLoader().load(url, (obj)=>{
+        URL.revokeObjectURL(url);
+        addImportedRoot(obj, name, []);
+      }, undefined, (err)=>{
+        console.error(err);
+        URL.revokeObjectURL(url);
+        toast('3DS oxunmadı');
+      });
+      return;
+    }
+
+    if(file.type.startsWith('image/') || ['jpg','jpeg','png','webp'].includes(ext)){
+      URL.revokeObjectURL(url);
+      const rec = selected;
+      if(!rec || rec.isCutter){ toast('Əvvəlcə foto qoyulacaq obyekti seç'); return; }
+      const imgUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = ()=>{
+        const sc = Math.min(1, 1024 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * sc));
+        c.height = Math.max(1, Math.round(img.height * sc));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(imgUrl);
+        if(objects.includes(rec)){ applyPhoto(rec, c); toast('Foto qoyuldu'); }
+      };
+      img.onerror = ()=>{ URL.revokeObjectURL(imgUrl); toast('Foto açılmadı'); };
+      img.src = imgUrl;
+      return;
+    }
+
+    URL.revokeObjectURL(url);
+    toast('Bu format dəstəklənmir: .' + ext);
+  }catch(err){
+    console.error(err);
+    try{ URL.revokeObjectURL(url); }catch(_){}
+    toast('Fayl açılmadı');
+  }
+});
+
+// ---------- Export ----------
+const exportModal = document.getElementById('exportModal');
+document.getElementById('exportBtn').addEventListener('click', (e)=>{
+  e.stopPropagation();
+  const exportable = objects.filter(o=>!o.isCutter);
+  if(exportable.length===0){ toast('Əvvəlcə bir obyekt əlavə et'); return; }
+  exportModal.classList.add('open');
+});
+document.getElementById('closeExport').addEventListener('click', ()=> exportModal.classList.remove('open'));
+
+function downloadBlob(data, filename, mime){
+  const blob = data instanceof Blob ? data : new Blob([data], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+}
+function buildExportGroup(){
+  const group = new THREE.Group();
+  objects.filter(o=>!o.isCutter).forEach(o=> group.add(o.mesh.clone()));
+  return group;
+}
+document.querySelectorAll('.fmt-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const fmt = btn.dataset.fmt;
+    const group = buildExportGroup();
+    group.updateMatrixWorld(true);
+    try{
+      if(fmt==='stl'){
+        const exporter = new STLExporter();
+        const result = exporter.parse(group, { binary:true });
+        downloadBlob(result, 'model.stl', 'application/octet-stream');
+      } else if(fmt==='obj'){
+        const exporter = new OBJExporter();
+        const result = exporter.parse(group);
+        downloadBlob(result, 'model.obj', 'text/plain');
+      } else if(fmt==='ply'){
+        const exporter = new PLYExporter();
+        const result = exporter.parse(group, { binary:true });
+        downloadBlob(result, 'model.ply', 'application/octet-stream');
+      } else if(fmt==='glb' || fmt==='gltf'){
+        const exporter = new GLTFExporter();
+        exporter.parse(group, (result)=>{
+          if(fmt==='glb'){
+            downloadBlob(result, 'model.glb', 'model/gltf-binary');
+          } else {
+            const json = JSON.stringify(result, null, 2);
+            downloadBlob(json, 'model.gltf', 'model/gltf+json');
+          }
+        }, (err)=>{ console.error(err); toast('GLTF ixrac xətası'); },
+        { binary: fmt==='glb' });
+        exportModal.classList.remove('open');
+        toast('model.'+fmt+' hazırlanır…');
+        return;
+      }
+      exportModal.classList.remove('open');
+      toast('model.'+fmt+' endirilir…');
+    }catch(err){
+      console.error(err);
+      toast('İxrac zamanı xəta baş verdi');
+    }
+  });
+});
+
+// ---------- Toast ----------
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> t.classList.remove('show'), 1700);
+}
+
+// ---------- Resize ----------
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- Render loop ----------
+function animate(){
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+  for(const m of mixers) m.update(delta);
+  orbit.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+// Seed with one cube
+addPrimitive('cube');
+deselect();
+</script>
+</body>
+</html>
